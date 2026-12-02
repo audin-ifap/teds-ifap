@@ -55,6 +55,11 @@ NOTA_FUNCERN = ("Contratos firmados por dispensa de licitação para gerenciamen
                 "identificado automaticamente; deve ser confirmada no processo. O valor \"Pago (aprox.)\" soma os "
                 "pagamentos do exercício e de restos a pagar registrados nos empenhos vinculados ao contrato e deve "
                 "ser conferido no Portal da Transparência.")
+NOTA_AUDIN = ("Sobre estes dados: este relatório foi organizado pela Auditoria Interna (AUDIN) do IFAP como instrumento "
+              "de transparência e de apoio ao controle social. As informações são extraídas automaticamente das APIs de "
+              "dados abertos do Transferegov e do Contratos.gov.br, sem conferência manual, e podem conter erros, omissões "
+              "ou defasagens das bases de origem. Qualquer inconsistência deve ser verificada caso a caso nos sistemas "
+              "oficiais e nos respectivos processos administrativos.")
 FONTE = ("Fonte: API de dados abertos do módulo TED do Transferegov "
          "(api-publica.transferegov.gestao.gov.br/ted), carga de {data}.")
 RESSALVA = ("Planos de ação em que o IFAP (UG 158150) é a unidade descentralizada. "
@@ -138,8 +143,16 @@ def gerar_pdf(linhas, data, saida, funcern=()):
     corpo = [
         Paragraph("Termos de Execução Descentralizada (TED) do IFAP", titulo),
         Paragraph(f"Posição em {br_data(data)}. " + FONTE.format(data=br_data(data)), sub),
-        Spacer(1, 8),
+        Spacer(1, 6),
     ]
+    nota = ParagraphStyle("n", parent=sub, textColor=colors.black, fontSize=8.5, leading=11)
+    caixa = Table([[Paragraph(NOTA_AUDIN.replace("Sobre estes dados:", "<b>Sobre estes dados:</b>", 1), nota)]], colWidths=[larg])
+    caixa.setStyle(TableStyle([
+        ("BOX", (0, 0), (-1, -1), 0.5, LINHA), ("LINEBEFORE", (0, 0), (0, -1), 3, VERDE),
+        ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+        ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+    ]))
+    corpo += [caixa, Spacer(1, 8)]
 
     resumo = [["Planos de ação", "Valor total pactuado", "Termos em execução", "Notas de crédito registradas"],
               [str(len(linhas)), brl(total), str(exec_), f"{brl(nc)} ({pct(nc / total)})" if total else brl(nc)]]
@@ -319,11 +332,14 @@ def gerar_xlsx(linhas, data, saida, funcern=()):
         wf.auto_filter.ref = wf.dimensions
 
     info = wb.create_sheet("Fonte e notas")
-    for texto in ["Termos de Execução Descentralizada (TED) do IFAP", f"Posição em {br_data(data)}",
+    for texto in ["Termos de Execução Descentralizada (TED) do IFAP", f"Posição em {br_data(data)}", NOTA_AUDIN,
                   FONTE.format(data=br_data(data)), RESSALVA] + ([FONTE_FUNCERN, NOTA_FUNCERN] if funcern else []):
         info.append([texto])
     info["A1"].font = Font(bold=True, size=13)
+    info["A3"].font = Font(bold=True)
     info.column_dimensions["A"].width = 130
+    for linha in info.iter_rows(min_row=3):
+        linha[0].alignment = Alignment(wrap_text=True, vertical="top")
     wb.save(saida)
 
 
