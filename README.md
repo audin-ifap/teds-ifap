@@ -1,8 +1,9 @@
 # Painel TEDs do IFAP
 
 Painel público dos Termos de Execução Descentralizada (TED) em que o IFAP
-(UG 158150) recebe recursos e dos contratos do IFAP com a fundação de apoio
-FUNCERN (CNPJ 02.852.277/0001-78).
+(UG 158150) recebe recursos e dos contratos do IFAP com fundações de apoio:
+a FUNCERN (CNPJ 02.852.277/0001-78) e as demais encontradas automaticamente
+no Contratos.gov.br (`data/outras-fundacoes.json`).
 
 Os dados vêm somente de APIs de dados abertos:
 

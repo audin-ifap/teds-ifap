@@ -74,6 +74,8 @@ td.objeto button:focus-visible { outline: 2px solid var(--verde); }
 .etiqueta.fim { background: var(--fim-fundo); color: var(--fim-texto); }
 .etiqueta.pend { background: var(--pend-fundo); color: var(--pend-texto); }
 .vencida { display: block; margin-top: 3px; color: var(--pend-texto); font-size: .78rem; font-weight: 600; }
+h3.fundacao { font-size: 1rem; margin: 20px 0 2px; }
+#outras-fundacoes .rolagem { margin-bottom: 8px; }
 .downloads { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--linha); color: var(--suave); font-size: .85rem; }
 footer p { margin: 0 0 8px; max-width: 100ch; }
@@ -146,6 +148,14 @@ a { color: var(--verde); }
   </section>
 
   <section>
+    <h2>Contratos com outras fundações de apoio</h2>
+    <p class="nota">Contratos do IFAP com fundações de apoio além da FUNCERN, identificados automaticamente na API do Contratos.gov.br
+      (fundações contratadas para gerenciamento de recursos de projetos). Fundações contratadas para outros serviços, como a
+      organização de concursos públicos, não entram nesta lista.</p>
+    <div id="outras-fundacoes"></div>
+  </section>
+
+  <section>
     <h2>Baixar os dados</h2>
     <p class="nota">Arquivos gerados na mesma atualização do painel.</p>
     <div class="downloads">
@@ -153,6 +163,7 @@ a { color: var(--verde); }
       <a class="botao" href="downloads/ted-ifap.xlsx" download>Planilha (XLSX)</a>
       <a class="botao" href="data/planos.json" download="ted-ifap-planos.json">Planos (JSON)</a>
       <a class="botao" href="data/funcern.json" download="ted-ifap-funcern.json">Contratos FUNCERN (JSON)</a>
+      <a class="botao" href="data/outras-fundacoes.json" download="ted-ifap-outras-fundacoes.json">Outras fundações (JSON)</a>
     </div>
   </section>
 
@@ -186,7 +197,7 @@ function el(tag, attrs, ...filhos) {
   return n;
 }
 
-let planos = [], funcern = [], meta = {}, ordem = { campo: "inicio_vigencia", dir: 1 };
+let planos = [], funcern = [], outras = [], meta = {}, ordem = { campo: "inicio_vigencia", dir: 1 };
 
 async function carregar() {
   const ler = async u => {
@@ -203,7 +214,8 @@ async function carregar() {
     console.error(e);
     return;
   }
-  cabecalho(); indicadores(); graficos(); montarFiltros(); tabelaPlanos(); tabelaFuncern();
+  try { outras = await ler("data/outras-fundacoes.json"); } catch (e) { outras = []; }
+  cabecalho(); indicadores(); graficos(); montarFiltros(); tabelaPlanos(); tabelaFuncern(); tabelaOutras();
 }
 
 function cabecalho() {
@@ -345,6 +357,37 @@ function tabelaFuncern() {
     el("td", { class: "fixo" }, dataBr(c.vigencia_inicio) + " a " + dataBr(c.vigencia_fim)),
     el("td", { class: "fixo" }, c.processo || "—"))));
   if (!funcern.length) corpo.append(el("tr", {}, el("td", { colspan: "7", class: "vazio" }, "Nenhum contrato encontrado.")));
+}
+
+function tabelaOutras() {
+  const alvo = document.getElementById("outras-fundacoes");
+  if (meta.outras_atualizado === false) {
+    alvo.append(el("p", { class: "aviso" }, "A API do Contratos.gov.br estava indisponível na última atualização. Os contratos abaixo são os de " +
+      (dataBr(meta.outras_atualizado_em) || "uma atualização anterior") + "."));
+  }
+  if (!outras.length) { alvo.append(el("p", { class: "resumo" }, "Nenhum contrato com outras fundações de apoio encontrado.")); return; }
+  const grupos = new Map();
+  for (const c of outras) {
+    if (!grupos.has(c.fundacao_cnpj)) grupos.set(c.fundacao_cnpj, []);
+    grupos.get(c.fundacao_cnpj).push(c);
+  }
+  for (const [cnpj, lista] of grupos) {
+    const nome = lista[0].fundacao_nome, sigla = lista[0].fundacao_sigla;
+    const global = lista.reduce((s, c) => s + c.valor_global, 0);
+    const pago = lista.reduce((s, c) => s + c.pago_aprox, 0);
+    alvo.append(
+      el("h3", { class: "fundacao" }, (sigla ? sigla + " – " : "") + nome),
+      el("p", { class: "nota" }, "CNPJ " + cnpj + ". " + lista.length + (lista.length === 1 ? " contrato" : " contratos") +
+        ", no valor global de " + brl(global) + ", com pagamentos registrados de aproximadamente " + brl(pago) + "."));
+    const corpo = el("tbody", {}, ...lista.map(c => el("tr", {},
+      el("td", { class: "fixo" }, c.numero), textoLongo(c.projeto), el("td", { class: "fixo" }, c.plano_ted || "—"),
+      el("td", { class: "num" }, brl(c.valor_global)), el("td", { class: "num" }, brl(c.pago_aprox)),
+      el("td", { class: "fixo" }, dataBr(c.vigencia_inicio) + " a " + dataBr(c.vigencia_fim)),
+      el("td", { class: "fixo" }, c.processo || "—"))));
+    const cab = el("thead", {}, el("tr", {}, ...["Contrato", "Projeto", "Plano TED", "Valor global", "Pago (aprox.)", "Vigência", "Processo"]
+      .map((t, i) => el("th", i === 3 || i === 4 ? { class: "num" } : {}, t))));
+    alvo.append(el("div", { class: "rolagem" }, el("table", {}, cab, corpo)));
+  }
 }
 
 carregar();
