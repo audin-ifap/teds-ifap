@@ -134,6 +134,24 @@ a { color: var(--verde); }
   </section>
 
   <section>
+    <h2>Glossário: órgãos que repassaram recursos</h2>
+    <p class="nota">Órgãos concedentes dos planos de ação TED do IFAP, conforme cadastrados no Transferegov.</p>
+    <div class="rolagem">
+      <table id="t-siglas">
+        <thead><tr><th>Sigla</th><th>Nome</th><th>Vinculação</th><th class="num">Planos</th><th class="num">Valor pactuado</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <h3 class="fundacao">Outras siglas usadas no painel</h3>
+    <div class="rolagem">
+      <table id="t-outras-siglas">
+        <thead><tr><th>Sigla</th><th>Significado</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
     <h2>Contratos com a fundação de apoio (FUNCERN)</h2>
     <p class="nota" id="nota-funcern"></p>
     <div class="rolagem">
@@ -215,7 +233,7 @@ async function carregar() {
     return;
   }
   try { outras = await ler("data/outras-fundacoes.json"); } catch (e) { outras = []; }
-  cabecalho(); indicadores(); graficos(); montarFiltros(); tabelaPlanos(); tabelaFuncern(); tabelaOutras();
+  cabecalho(); indicadores(); graficos(); montarFiltros(); tabelaPlanos(); glossario(); tabelaFuncern(); tabelaOutras();
 }
 
 function cabecalho() {
@@ -341,6 +359,34 @@ function tabelaPlanos() {
   document.getElementById("resumo-planos").textContent =
     lista.length + " de " + planos.length + " planos · valor pactuado " + brl(lista.reduce((s, p) => s + p.valor_total, 0)) +
     " · notas de crédito " + brl(lista.reduce((s, p) => s + p.valor_repassado_nc, 0));
+}
+
+const OUTRAS_SIGLAS = [
+  ["AUDIN", "Auditoria Interna"],
+  ["IFAP", "Instituto Federal de Educação, Ciência e Tecnologia do Amapá"],
+  ["TED", "Termo de Execução Descentralizada"],
+  ["UG", "Unidade Gestora"],
+  ["NC", "Nota de Crédito"],
+  ["SEI", "Sistema Eletrônico de Informações"],
+  ["FUNCERN", "Fundação de Apoio à Educação e ao Desenvolvimento Tecnológico do Rio Grande do Norte"],
+  ["FAEPI", "Fundação de Apoio ao Ensino, Pesquisa, Extensão e Interiorização do IFAM"],
+  ["IFAM", "Instituto Federal de Educação, Ciência e Tecnologia do Amazonas"],
+];
+
+function glossario() {
+  const orgaos = new Map();
+  for (const p of planos) {
+    const o = orgaos.get(p.concedente) || { nome: p.concedente_nome || "", sup: p.orgao_superior, supNome: p.orgao_superior_nome || "", n: 0, valor: 0 };
+    o.n += 1; o.valor += p.valor_total;
+    orgaos.set(p.concedente, o);
+  }
+  const linhas = [...orgaos].sort((a, b) => b[1].valor - a[1].valor).map(([sigla, o]) => el("tr", {},
+    el("td", { class: "fixo" }, el("strong", {}, sigla || "—")), el("td", {}, o.nome),
+    el("td", {}, o.sup && o.sup !== sigla ? o.supNome + " (" + o.sup + ")" : "—"),
+    el("td", { class: "num" }, String(o.n)), el("td", { class: "num" }, brl(o.valor))));
+  document.querySelector("#t-siglas tbody").replaceChildren(...linhas);
+  document.querySelector("#t-outras-siglas tbody").replaceChildren(...OUTRAS_SIGLAS.map(([s, n]) =>
+    el("tr", {}, el("td", { class: "fixo" }, el("strong", {}, s)), el("td", {}, n))));
 }
 
 function tabelaFuncern() {

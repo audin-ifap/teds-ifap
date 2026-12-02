@@ -18,15 +18,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  atualizar:
+  # 1) Baixa os dados, guarda no repositório e monta o pacote do site.
+  coletar:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.publicar.outputs.page_url }}
+    outputs:
+      coleta: ${{ steps.coleta.outcome }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -60,15 +60,24 @@ jobs:
           cp -r data downloads _site/
 
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
+
+  # 2) Publica o pacote no GitHub Pages (etapa separada, como recomenda o GitHub).
+  publicar:
+    needs: coletar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
       - name: Publicar
         id: publicar
         uses: actions/deploy-pages@v4
 
       - name: Sinalizar falha da coleta
-        if: steps.coleta.outcome != 'success'
+        if: needs.coletar.outputs.coleta != 'success'
         run: |
           echo "A coleta das APIs falhou; o painel segue com os dados anteriores."
           exit 1
