@@ -99,6 +99,13 @@ def main():
     for nome in sorted({c["fundacao_nome"] for c in outras}):
         lista = [c for c in outras if c["fundacao_nome"] == nome]
         print(f"{len(lista)} contratos com {nome} | valor global R$ {sum(c['valor_global'] for c in lista):,.2f}")
+    try:
+        revisar = api.fundacoes_nao_classificadas(UG)
+        print(f"Fundações NÃO classificadas como fundação de apoio (conferir): {len(revisar)}")
+        for r in revisar:
+            print(f"  - UG {r['ug']} | {r['fornecedor_nome']} | contrato {r['numero']} | {r['objeto'][:120]}")
+    except Exception as erro:
+        print(f"AVISO: não foi possível listar fundações para conferência ({erro}).")
 
 
 if __name__ == "__main__":

@@ -87,6 +87,21 @@ def coletar(ug):
 
 CONTRATOS = "https://contratos.comprasnet.gov.br/api/contrato"
 FUNCERN_CNPJ = "02.852.277/0001-78"
+ORGAO_IFAP = "26426"  # todas as unidades gestoras do IFAP (Reitoria e campi)
+_cache_contratos = {}
+
+
+def contratos_do_ifap(ug):
+    """Contratos de todas as unidades gestoras do IFAP (órgão 26426), lidos uma vez por execução.
+    Para outra UG que não a do IFAP, lê só os contratos daquela UG."""
+    url = f"{CONTRATOS}/orgao/{ORGAO_IFAP}" if ug == "158150" else f"{CONTRATOS}/ug/{ug}"
+    if url not in _cache_contratos:
+        _cache_contratos[url] = ler_url(url)
+    return _cache_contratos[url]
+
+
+def ug_do_contrato(c):
+    return c["contratante"]["orgao"]["unidade_gestora"]["codigo"]
 
 
 def ler_url(url):
@@ -122,9 +137,9 @@ def palavras(s):
 
 
 def coletar_funcern(ug, planos):
-    """Contratos da UG com a FUNCERN (Contratos.gov.br) e o plano TED de mesmo valor."""
+    """Contratos do IFAP (todas as UGs) com a FUNCERN (Contratos.gov.br) e o plano TED de mesmo valor."""
     linhas = []
-    for c in ler_url(f"{CONTRATOS}/ug/{ug}"):
+    for c in contratos_do_ifap(ug):
         if c["fornecedor"]["cnpj_cpf_idgener"] != FUNCERN_CNPJ:
             continue
         valor = valor_br(c["valor_global"])
@@ -173,9 +188,9 @@ def eh_fundacao_de_apoio(contrato):
 
 
 def coletar_outras_fundacoes(ug, planos):
-    """Contratos da UG com fundações de apoio além da FUNCERN, encontradas automaticamente."""
+    """Contratos do IFAP (todas as UGs) com fundações de apoio além da FUNCERN, encontradas automaticamente."""
     linhas = []
-    for c in ler_url(f"{CONTRATOS}/ug/{ug}"):
+    for c in contratos_do_ifap(ug):
         cnpj = c["fornecedor"]["cnpj_cpf_idgener"]
         if cnpj == FUNCERN_CNPJ or not eh_fundacao_de_apoio(c):
             continue
@@ -193,6 +208,7 @@ def coletar_outras_fundacoes(ug, planos):
         for e in ler_url(c["links"]["empenhos"]):
             pago += valor_br(e["pago"]) + valor_br(e["rppago"])
         linhas.append({
+            "ug": ug_do_contrato(c),
             "fundacao_cnpj": cnpj,
             "fundacao_nome": c["fornecedor"]["nome"],
             "fundacao_sigla": SIGLAS_FUNDACOES.get(cnpj, ""),
@@ -210,6 +226,25 @@ def coletar_outras_fundacoes(ug, planos):
             "plano_ted": " / ".join(p["codigo"] for p in ted),
         })
     return sorted(linhas, key=lambda l: (l["fundacao_nome"], l["vigencia_inicio"] or ""))
+
+
+def fundacoes_nao_classificadas(ug):
+    """Contratos do IFAP com fornecedores que parecem fundações, mas que a regra NÃO tratou como fundação
+    de apoio (ex.: fundação contratada para concurso). Servem para conferência humana a cada atualização."""
+    saida = []
+    for c in contratos_do_ifap(ug):
+        nome = (c["fornecedor"]["nome"] or "").upper()
+        if ("FUNDACAO" in nome or "FUNDAÇÃO" in nome) and not eh_fundacao_de_apoio(c):
+            saida.append({
+                "ug": ug_do_contrato(c),
+                "fornecedor_cnpj": c["fornecedor"]["cnpj_cpf_idgener"],
+                "fornecedor_nome": c["fornecedor"]["nome"],
+                "numero": c["numero"],
+                "valor_global": valor_br(c["valor_global"]),
+                "vigencia_inicio": c["vigencia_inicio"],
+                "objeto": " ".join((c["objeto"] or "").split())[:300],
+            })
+    return saida
 
 
 def main():
@@ -246,6 +281,12 @@ def main():
         print(f"{len(lista)} contratos com {nome} | valor global R$ {sum(c['valor_global'] for c in lista):,.2f}"
               f" | pago (aprox.) R$ {sum(c['pago_aprox'] for c in lista):,.2f}")
     print(f"Gravado em {Path(args.saida_outras).resolve()}")
+
+    revisar = fundacoes_nao_classificadas(args.ug)
+    print(f"\nFundações com contrato no IFAP NÃO classificadas como fundação de apoio (conferir): {len(revisar)}")
+    for r in revisar:
+        print(f"  - UG {r['ug']} | {r['fornecedor_nome']} ({r['fornecedor_cnpj']}) | contrato {r['numero']} | "
+              f"R$ {r['valor_global']:,.2f} | {r['objeto'][:150]}")
 
 
 if __name__ == "__main__":
