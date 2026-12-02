@@ -1,0 +1,74 @@
+name: Atualizar painel
+
+on:
+  schedule:
+    # Todos os dias às 07:30 de Brasília (10:30 UTC), depois da carga da API TED (madrugada).
+    - cron: "30 10 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: painel
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+
+      # Se a coleta falhar, o painel é publicado com os dados anteriores
+      # e a execução fica marcada como falha (o GitHub avisa por e-mail).
+      - name: Baixar dados das APIs
+        id: coleta
+        continue-on-error: true
+        run: python scripts/atualizar_site.py
+
+      - name: Guardar dados novos no repositório
+        if: steps.coleta.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data downloads
+          if git diff --cached --quiet; then
+            echo "Sem alteração nos dados."
+          else
+            git commit -m "Dados: carga de $(python -c "import json;print(json.load(open('data/meta.json'))['carga_api_ted'][:10])")"
+            git push
+          fi
+
+      - name: Montar o site
+        run: |
+          mkdir _site
+          cp index.html _site/
+          cp -r data downloads _site/
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Publicar
+        id: publicar
+        uses: actions/deploy-pages@v4
+
+      - name: Sinalizar falha da coleta
+        if: steps.coleta.outcome != 'success'
+        run: |
+          echo "A coleta das APIs falhou; o painel segue com os dados anteriores."
+          exit 1

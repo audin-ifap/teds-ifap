@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TEDs do IFAP – Painel de transparência</title>
+<meta name="description" content="Termos de Execução Descentralizada (TED) recebidos pelo IFAP e contratos com a fundação de apoio FUNCERN. Dados abertos do Transferegov e do Contratos.gov.br, atualizados automaticamente.">
+<style>
+:root {
+  --fundo: #f4f6f5; --cartao: #ffffff; --texto: #1c2622; --suave: #5f6b66; --linha: #d5ddd8;
+  --verde: #1b6b45; --verde-claro: #e3f0e9; --barra: #1b6b45; --alerta-fundo: #fff4d6; --alerta-texto: #6b4a00;
+  --ok-fundo: #e3f0e9; --ok-texto: #14523a; --fim-fundo: #e6eaf2; --fim-texto: #2f436b;
+  --pend-fundo: #fbe6dc; --pend-texto: #8a3510; --zebra: #f8faf9;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #121816; --cartao: #1a2320; --texto: #e6ece9; --suave: #9aa8a2; --linha: #2e3b36;
+    --verde: #5fc394; --verde-claro: #1f3329; --barra: #3f9d70; --alerta-fundo: #3d3113; --alerta-texto: #f2d58a;
+    --ok-fundo: #1f3a2d; --ok-texto: #8fdcb4; --fim-fundo: #252f44; --fim-texto: #a9bde8;
+    --pend-fundo: #43261a; --pend-texto: #f0b08f; --zebra: #1e2825;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+.pagina { max-width: 1240px; margin: 0 auto; padding: 24px 16px 48px; }
+header h1 { margin: 0 0 4px; font-size: 1.7rem; line-height: 1.2; color: var(--verde); }
+header p { margin: 0; color: var(--suave); }
+.posicao { display: inline-block; margin-top: 10px; padding: 4px 10px; border-radius: 999px;
+  background: var(--verde-claro); color: var(--verde); font-weight: 600; font-size: .9rem; }
+.aviso { margin: 16px 0 0; padding: 10px 14px; border-radius: 8px; background: var(--alerta-fundo); color: var(--alerta-texto); }
+h2 { font-size: 1.15rem; margin: 36px 0 6px; }
+.nota { color: var(--suave); font-size: .88rem; margin: 4px 0 12px; max-width: 95ch; }
+.indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 20px; }
+.cartao { background: var(--cartao); border: 1px solid var(--linha); border-radius: 10px; padding: 14px 16px; }
+.cartao .rotulo { color: var(--suave); font-size: .85rem; }
+.cartao .valor { font-size: 1.45rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.cartao .extra { color: var(--suave); font-size: .82rem; }
+.graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
+.grafico h3 { margin: 0 0 10px; font-size: .95rem; }
+.barra-linha { display: grid; grid-template-columns: 64px 1fr auto; gap: 8px; align-items: center; margin: 6px 0; font-size: .88rem; }
+.barra-trilho { background: var(--verde-claro); border-radius: 4px; height: 16px; overflow: hidden; }
+.barra { background: var(--barra); height: 100%; border-radius: 4px; min-width: 2px; }
+.barra-valor { font-variant-numeric: tabular-nums; color: var(--suave); white-space: nowrap; }
+.filtros { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
+.filtros input, .filtros select, .botao {
+  font: inherit; color: var(--texto); background: var(--cartao); border: 1px solid var(--linha);
+  border-radius: 8px; padding: 8px 10px; }
+.filtros input { flex: 1 1 240px; min-width: 0; }
+.botao { cursor: pointer; text-decoration: none; display: inline-block; }
+.botao:hover { border-color: var(--verde); }
+.botao.principal { background: var(--verde); border-color: var(--verde); color: #fff; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .botao.principal { color: #0e1512; } }
+.resumo { color: var(--suave); font-size: .9rem; margin: 0 0 8px; }
+.rolagem { overflow-x: auto; background: var(--cartao); border: 1px solid var(--linha); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+th, td { padding: 9px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--linha); }
+thead th { background: var(--verde); color: #fff; white-space: nowrap; position: sticky; top: 0; }
+@media (prefers-color-scheme: dark) { thead th { background: #1f4a36; } }
+thead th button { all: unset; cursor: pointer; }
+thead th button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+tbody tr:nth-child(even) { background: var(--zebra); }
+tbody tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.fixo { white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.objeto { min-width: 300px; max-width: 520px; }
+td.objeto button { all: unset; cursor: pointer; color: var(--verde); font-weight: 600; margin-left: 4px; }
+td.objeto button:focus-visible { outline: 2px solid var(--verde); }
+.etiqueta { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .8rem; font-weight: 600; white-space: nowrap; }
+.etiqueta.exec { background: var(--ok-fundo); color: var(--ok-texto); }
+.etiqueta.fim { background: var(--fim-fundo); color: var(--fim-texto); }
+.etiqueta.pend { background: var(--pend-fundo); color: var(--pend-texto); }
+.vencida { display: block; margin-top: 3px; color: var(--pend-texto); font-size: .78rem; font-weight: 600; }
+.downloads { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--linha); color: var(--suave); font-size: .85rem; }
+footer p { margin: 0 0 8px; max-width: 100ch; }
+a { color: var(--verde); }
+.vazio { padding: 24px; text-align: center; color: var(--suave); }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <header>
+    <h1>Termos de Execução Descentralizada (TED) do IFAP</h1>
+    <p>Planos de ação em que o Instituto Federal do Amapá (UG 158150) recebe recursos de outros órgãos federais, e contratos com a fundação de apoio FUNCERN.</p>
+    <span class="posicao" id="posicao">Carregando dados…</span>
+    <div id="aviso"></div>
+  </header>
+
+  <section class="indicadores" id="indicadores" aria-label="Indicadores"></section>
+
+  <section class="graficos">
+    <div class="cartao grafico"><h3>Valor pactuado por concedente</h3><div id="g-concedente"></div></div>
+    <div class="cartao grafico"><h3>Valor pactuado por ano do plano</h3><div id="g-ano"></div></div>
+  </section>
+
+  <section>
+    <h2>Planos de ação</h2>
+    <p class="nota">A coluna “Notas de crédito” soma apenas as notas registradas no módulo TED do Transferegov; repasses registrados fora do módulo não aparecem.</p>
+    <div class="filtros">
+      <input type="search" id="f-busca" placeholder="Buscar por código, objeto ou processo SEI" aria-label="Buscar planos">
+      <select id="f-situacao" aria-label="Situação"><option value="">Todas as situações</option></select>
+      <select id="f-concedente" aria-label="Concedente"><option value="">Todos os concedentes</option></select>
+      <select id="f-ano" aria-label="Ano do plano"><option value="">Todos os anos</option></select>
+      <button class="botao" id="f-limpar" type="button">Limpar filtros</button>
+    </div>
+    <p class="resumo" id="resumo-planos"></p>
+    <div class="rolagem">
+      <table id="t-planos">
+        <thead><tr>
+          <th><button type="button" data-ordem="codigo">Código</button></th>
+          <th><button type="button" data-ordem="concedente">Concedente</button></th>
+          <th>Objeto</th>
+          <th class="num"><button type="button" data-ordem="valor_total">Valor pactuado</button></th>
+          <th class="num"><button type="button" data-ordem="valor_repassado_nc">Notas de crédito</button></th>
+          <th><button type="button" data-ordem="situacao_termo">Situação</button></th>
+          <th><button type="button" data-ordem="inicio_vigencia">Vigência</button></th>
+          <th>Processo SEI</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Contratos com a fundação de apoio (FUNCERN)</h2>
+    <p class="nota" id="nota-funcern"></p>
+    <div class="rolagem">
+      <table id="t-funcern">
+        <thead><tr>
+          <th>Contrato</th><th>Projeto</th><th>Plano TED</th>
+          <th class="num">Valor global</th><th class="num">Pago (aprox.)</th><th>Vigência</th><th>Processo</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Baixar os dados</h2>
+    <p class="nota">Arquivos gerados na mesma atualização do painel.</p>
+    <div class="downloads">
+      <a class="botao principal" href="downloads/ted-ifap.pdf" download>Relatório em PDF</a>
+      <a class="botao" href="downloads/ted-ifap.xlsx" download>Planilha (XLSX)</a>
+      <a class="botao" href="data/planos.json" download="ted-ifap-planos.json">Planos (JSON)</a>
+      <a class="botao" href="data/funcern.json" download="ted-ifap-funcern.json">Contratos FUNCERN (JSON)</a>
+    </div>
+  </section>
+
+  <footer>
+    <p><strong>Fontes:</strong> API de dados abertos do módulo TED do Transferegov (api-publica.transferegov.gestao.gov.br/ted) e API do Contratos.gov.br (contratos.comprasnet.gov.br/api), contratos da UG 158150 com a FUNCERN (CNPJ 02.852.277/0001-78) e respectivos empenhos.</p>
+    <p><strong>Ressalvas:</strong> o valor “Pago (aprox.)” soma os pagamentos do exercício e de restos a pagar registrados nos empenhos vinculados a cada contrato e deve ser conferido no Portal da Transparência. A coluna “Plano TED” dos contratos indica o plano de mesmo valor e objeto semelhante, identificado automaticamente, e deve ser confirmada no processo.</p>
+    <p id="rodape-atualizacao"></p>
+  </footer>
+</div>
+
+<script>
+"use strict";
+const SITUACAO = {
+  EM_EXECUCAO: ["Em execução", "exec"],
+  CUMPRIMENTO_OBJETO_INICIADO: ["Cumprimento do objeto", "fim"],
+  SEM_TERMO: ["Sem termo assinado", "pend"],
+};
+const brl = v => (v ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const milhoes = v => "R$ " + (v / 1e6).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " mi";
+const dataBr = s => s ? s.slice(0, 10).split("-").reverse().join("/") : "";
+const semAcento = s => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const situacao = c => SITUACAO[c] || [(c || "").replace(/_/g, " ").toLowerCase().replace(/^./, m => m.toUpperCase()), "pend"];
+
+function el(tag, attrs, ...filhos) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") n.className = v; else n.setAttribute(k, v);
+  }
+  for (const f of filhos) n.append(f);
+  return n;
+}
+
+let planos = [], funcern = [], meta = {}, ordem = { campo: "inicio_vigencia", dir: 1 };
+
+async function carregar() {
+  const ler = async u => {
+    const r = await fetch(u, { cache: "no-store" });
+    if (!r.ok) throw new Error(u + ": " + r.status);
+    return r.json();
+  };
+  try {
+    [planos, funcern, meta] = await Promise.all([ler("data/planos.json"), ler("data/funcern.json"), ler("data/meta.json")]);
+  } catch (e) {
+    document.getElementById("posicao").textContent = "Não foi possível carregar os dados";
+    document.getElementById("aviso").append(el("p", { class: "aviso" },
+      "Os dados do painel não puderam ser lidos. Tente recarregar a página em alguns minutos."));
+    console.error(e);
+    return;
+  }
+  cabecalho(); indicadores(); graficos(); montarFiltros(); tabelaPlanos(); tabelaFuncern();
+}
+
+function cabecalho() {
+  const carga = dataBr(meta.carga_api_ted);
+  document.getElementById("posicao").textContent = "Posição em " + carga;
+  if (meta.funcern_atualizado === false) {
+    document.getElementById("aviso").append(el("p", { class: "aviso" },
+      "A API do Contratos.gov.br estava indisponível na última atualização. Os contratos com a FUNCERN mostrados são os de " +
+      (dataBr(meta.funcern_atualizado_em) || "uma atualização anterior") + "."));
+  }
+  const gerado = meta.gerado_em ? new Date(meta.gerado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
+  document.getElementById("rodape-atualizacao").textContent =
+    "Painel atualizado automaticamente uma vez por dia. Última carga da API TED: " + carga +
+    (gerado ? "; coleta feita em " + gerado + "." : ".");
+}
+
+function indicadores() {
+  const total = planos.reduce((s, p) => s + p.valor_total, 0);
+  const nc = planos.reduce((s, p) => s + p.valor_repassado_nc, 0);
+  const exec = planos.filter(p => p.situacao_termo === "EM_EXECUCAO").length;
+  const global = funcern.reduce((s, c) => s + c.valor_global, 0);
+  const pago = funcern.reduce((s, c) => s + c.pago_aprox, 0);
+  const pct = total ? (nc / total * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "% do pactuado" : "";
+  const itens = [
+    ["Planos de ação", planos.length, exec + " com termo em execução"],
+    ["Valor total pactuado", brl(total), ""],
+    ["Notas de crédito registradas", brl(nc), pct],
+    ["Contratos com a FUNCERN", funcern.length, funcern.filter(c => c.plano_ted).length + " vinculados a plano TED"],
+    ["Valor global dos contratos", brl(global), ""],
+    ["Pago aos contratos (aprox.)", brl(pago), "conferir no Portal da Transparência"],
+  ];
+  const alvo = document.getElementById("indicadores");
+  alvo.replaceChildren(...itens.map(([r, v, x]) => el("div", { class: "cartao" },
+    el("div", { class: "rotulo" }, r), el("div", { class: "valor" }, String(v)), el("div", { class: "extra" }, x))));
+}
+
+function barras(id, pares) {
+  const max = Math.max(...pares.map(p => p[1]), 1);
+  document.getElementById(id).replaceChildren(...pares.map(([nome, v]) => {
+    const b = el("div", { class: "barra" }); b.style.width = (v / max * 100) + "%";
+    return el("div", { class: "barra-linha" }, el("span", {}, nome),
+      el("div", { class: "barra-trilho" }, b), el("span", { class: "barra-valor" }, milhoes(v)));
+  }));
+}
+
+function graficos() {
+  const soma = campo => {
+    const m = new Map();
+    for (const p of planos) m.set(String(p[campo]), (m.get(String(p[campo])) || 0) + p.valor_total);
+    return [...m];
+  };
+  barras("g-concedente", soma("concedente").sort((a, b) => b[1] - a[1]));
+  barras("g-ano", soma("ano").sort((a, b) => a[0].localeCompare(b[0])));
+}
+
+function montarFiltros() {
+  const opcoes = (id, valores, rotulo) => {
+    const s = document.getElementById(id);
+    for (const v of valores) s.append(el("option", { value: v }, rotulo ? rotulo(v) : v));
+    s.addEventListener("change", tabelaPlanos);
+  };
+  opcoes("f-situacao", [...new Set(planos.map(p => p.situacao_termo))], v => situacao(v)[0]);
+  opcoes("f-concedente", [...new Set(planos.map(p => p.concedente))].sort());
+  opcoes("f-ano", [...new Set(planos.map(p => String(p.ano)))].sort());
+  document.getElementById("f-busca").addEventListener("input", tabelaPlanos);
+  document.getElementById("f-limpar").addEventListener("click", () => {
+    for (const id of ["f-busca", "f-situacao", "f-concedente", "f-ano"]) document.getElementById(id).value = "";
+    tabelaPlanos();
+  });
+  for (const b of document.querySelectorAll("#t-planos thead button")) {
+    b.addEventListener("click", () => {
+      const campo = b.dataset.ordem;
+      ordem = { campo, dir: ordem.campo === campo ? -ordem.dir : 1 };
+      tabelaPlanos();
+    });
+  }
+}
+
+function textoLongo(texto) {
+  const limpo = (texto || "").replace(/\s+/g, " ").trim();
+  const td = el("td", { class: "objeto" });
+  if (limpo.length <= 260) { td.textContent = limpo; return td; }
+  const span = el("span", {}, limpo.slice(0, 240).replace(/\s+\S*$/, "") + "…");
+  const botao = el("button", { type: "button", "aria-expanded": "false" }, "ver tudo");
+  botao.addEventListener("click", () => {
+    const aberto = botao.getAttribute("aria-expanded") === "true";
+    span.textContent = aberto ? limpo.slice(0, 240).replace(/\s+\S*$/, "") + "…" : limpo;
+    botao.textContent = aberto ? "ver tudo" : "ver menos";
+    botao.setAttribute("aria-expanded", String(!aberto));
+  });
+  td.append(span, " ", botao);
+  return td;
+}
+
+function tabelaPlanos() {
+  const busca = semAcento(document.getElementById("f-busca").value.trim());
+  const fs = document.getElementById("f-situacao").value;
+  const fc = document.getElementById("f-concedente").value;
+  const fa = document.getElementById("f-ano").value;
+  const hoje = (meta.carga_api_ted || "").slice(0, 10);
+  const lista = planos.filter(p =>
+    (!fs || p.situacao_termo === fs) && (!fc || p.concedente === fc) && (!fa || String(p.ano) === fa) &&
+    (!busca || semAcento([p.codigo, p.objeto, p.processo_sei, p.concedente, p.concedente_nome].join(" ")).includes(busca)));
+  const { campo, dir } = ordem;
+  lista.sort((a, b) => {
+    const x = a[campo] ?? "", y = b[campo] ?? "";
+    return (typeof x === "number" ? x - y : String(x).localeCompare(String(y), "pt-BR")) * dir;
+  });
+  const corpo = document.querySelector("#t-planos tbody");
+  corpo.replaceChildren(...lista.map(p => {
+    const [rotulo, classe] = situacao(p.situacao_termo);
+    const tdSit = el("td", {}, el("span", { class: "etiqueta " + classe }, rotulo));
+    if (p.situacao_termo === "EM_EXECUCAO" && p.fim_vigencia && hoje && p.fim_vigencia.slice(0, 10) < hoje)
+      tdSit.append(el("span", { class: "vencida" }, "vigência encerrada"));
+    const tdConc = el("td", { title: p.concedente_nome || "" }, p.concedente || "");
+    return el("tr", {},
+      el("td", { class: "fixo" }, p.codigo), tdConc, textoLongo(p.objeto),
+      el("td", { class: "num" }, brl(p.valor_total)), el("td", { class: "num" }, brl(p.valor_repassado_nc)),
+      tdSit, el("td", { class: "fixo" }, dataBr(p.inicio_vigencia) + " a " + dataBr(p.fim_vigencia)),
+      el("td", { class: "fixo" }, p.processo_sei || "—"));
+  }));
+  if (!lista.length) corpo.append(el("tr", {}, el("td", { colspan: "8", class: "vazio" }, "Nenhum plano corresponde aos filtros.")));
+  document.getElementById("resumo-planos").textContent =
+    lista.length + " de " + planos.length + " planos · valor pactuado " + brl(lista.reduce((s, p) => s + p.valor_total, 0)) +
+    " · notas de crédito " + brl(lista.reduce((s, p) => s + p.valor_repassado_nc, 0));
+}
+
+function tabelaFuncern() {
+  const global = funcern.reduce((s, c) => s + c.valor_global, 0);
+  const pago = funcern.reduce((s, c) => s + c.pago_aprox, 0);
+  document.getElementById("nota-funcern").textContent =
+    "O IFAP mantém " + funcern.length + " contratos com a FUNCERN, no valor global de " + brl(global) +
+    ", com pagamentos registrados de aproximadamente " + brl(pago) + ". Contratos firmados por dispensa de licitação para " +
+    "gerenciamento de recursos e execução de projetos (Lei nº 8.958/1994).";
+  const corpo = document.querySelector("#t-funcern tbody");
+  corpo.replaceChildren(...funcern.map(c => el("tr", {},
+    el("td", { class: "fixo" }, c.numero), textoLongo(c.projeto), el("td", { class: "fixo" }, c.plano_ted || "—"),
+    el("td", { class: "num" }, brl(c.valor_global)), el("td", { class: "num" }, brl(c.pago_aprox)),
+    el("td", { class: "fixo" }, dataBr(c.vigencia_inicio) + " a " + dataBr(c.vigencia_fim)),
+    el("td", { class: "fixo" }, c.processo || "—"))));
+  if (!funcern.length) corpo.append(el("tr", {}, el("td", { colspan: "7", class: "vazio" }, "Nenhum contrato encontrado.")));
+}
+
+carregar();
+</script>
+</body>
+</html>
