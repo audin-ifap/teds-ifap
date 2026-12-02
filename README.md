@@ -13,7 +13,7 @@ Os dados vêm somente de APIs de dados abertos:
 
 - `index.html` é a página do painel. Ela lê `data/planos.json`,
   `data/funcern.json` e `data/meta.json`.
-- `.github/workflows/atualizar.yml` roda todos os dias às 07:30 (Brasília):
+- `.github/workflows/atualizar.yml` roda uma vez por mês, no dia 2, às 07:30 (Brasília):
   executa `scripts/atualizar_site.py`, grava os dados novos no repositório,
   gera `downloads/ted-ifap.pdf` e `downloads/ted-ifap.xlsx` e publica o site
   no GitHub Pages.

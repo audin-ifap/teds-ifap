@@ -206,7 +206,7 @@ function cabecalho() {
   }
   const gerado = meta.gerado_em ? new Date(meta.gerado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
   document.getElementById("rodape-atualizacao").textContent =
-    "Painel atualizado automaticamente uma vez por dia. Última carga da API TED: " + carga +
+    "Painel atualizado automaticamente uma vez por mês. Última carga da API TED: " + carga +
     (gerado ? "; coleta feita em " + gerado + "." : ".");
 }
 
