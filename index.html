@@ -28,6 +28,9 @@ header h1 { margin: 0 0 4px; font-size: 1.7rem; line-height: 1.2; color: var(--v
 header p { margin: 0; color: var(--suave); }
 .posicao { display: inline-block; margin-top: 10px; padding: 4px 10px; border-radius: 999px;
   background: var(--verde-claro); color: var(--verde); font-weight: 600; font-size: .9rem; }
+.sobre { display: block; margin: 16px 0 0; padding: 12px 16px; border-radius: 8px; border-left: 4px solid var(--verde);
+  background: var(--cartao); border-top: 1px solid var(--linha); border-right: 1px solid var(--linha);
+  border-bottom: 1px solid var(--linha); font-size: .9rem; max-width: 110ch; }
 .aviso { margin: 16px 0 0; padding: 10px 14px; border-radius: 8px; background: var(--alerta-fundo); color: var(--alerta-texto); }
 h2 { font-size: 1.15rem; margin: 36px 0 6px; }
 .nota { color: var(--suave); font-size: .88rem; margin: 4px 0 12px; max-width: 95ch; }
@@ -85,6 +88,12 @@ a { color: var(--verde); }
     <p>Planos de ação em que o Instituto Federal do Amapá (UG 158150) recebe recursos de outros órgãos federais, e contratos com a fundação de apoio FUNCERN.</p>
     <span class="posicao" id="posicao">Carregando dados…</span>
     <div id="aviso"></div>
+    <aside class="sobre" aria-label="Sobre estes dados">
+      <strong>Sobre estes dados.</strong> Este painel foi organizado pela Auditoria Interna (AUDIN) do IFAP como instrumento de
+      transparência e de apoio ao controle social. As informações são extraídas automaticamente das APIs de dados abertos do
+      Transferegov e do Contratos.gov.br, sem conferência manual, e podem conter erros, omissões ou defasagens das bases de origem.
+      Qualquer inconsistência deve ser verificada caso a caso nos sistemas oficiais e nos respectivos processos administrativos.
+    </aside>
   </header>
 
   <section class="indicadores" id="indicadores" aria-label="Indicadores"></section>
@@ -149,6 +158,7 @@ a { color: var(--verde); }
 
   <footer>
     <p><strong>Fontes:</strong> API de dados abertos do módulo TED do Transferegov (api-publica.transferegov.gestao.gov.br/ted) e API do Contratos.gov.br (contratos.comprasnet.gov.br/api), contratos da UG 158150 com a FUNCERN (CNPJ 02.852.277/0001-78) e respectivos empenhos.</p>
+    <p><strong>Responsabilidade:</strong> dados agregados pela Auditoria Interna do IFAP para fins de transparência e controle social, extraídos automaticamente das APIs oficiais. Podem conter erros; inconsistências devem ser verificadas caso a caso.</p>
     <p><strong>Ressalvas:</strong> o valor “Pago (aprox.)” soma os pagamentos do exercício e de restos a pagar registrados nos empenhos vinculados a cada contrato e deve ser conferido no Portal da Transparência. A coluna “Plano TED” dos contratos indica o plano de mesmo valor e objeto semelhante, identificado automaticamente, e deve ser confirmada no processo.</p>
     <p id="rodape-atualizacao"></p>
   </footer>
