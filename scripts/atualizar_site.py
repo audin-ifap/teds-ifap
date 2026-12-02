@@ -1,8 +1,9 @@
 """Atualiza os dados do painel público "TEDs do IFAP".
 
-Baixa os planos de ação TED (Transferegov) e os contratos com a FUNCERN
-(Contratos.gov.br), grava data/planos.json, data/funcern.json e data/meta.json
-e gera downloads/ted-ifap.pdf e downloads/ted-ifap.xlsx.
+Baixa os planos de ação TED (Transferegov) e os contratos com fundações de apoio
+(Contratos.gov.br), grava data/planos.json, data/funcern.json,
+data/outras-fundacoes.json e data/meta.json e gera downloads/ted-ifap.pdf e
+downloads/ted-ifap.xlsx.
 
 Rode a partir da raiz do repositório:
     python scripts/atualizar_site.py
@@ -14,7 +15,6 @@ Regras de segurança:
   painel avisa que essa parte não foi atualizada.
 """
 import json
-import re
 import sys
 import urllib.request
 from datetime import datetime, timezone
@@ -25,60 +25,6 @@ import atualizar_ted_ifap as api  # noqa: E402
 import gerar_publicacao as pub  # noqa: E402
 
 UG = "158150"
-
-# Siglas conhecidas das fundações de apoio (as demais aparecem pelo nome completo).
-SIGLAS = {
-    "02.852.277/0001-78": "FUNCERN",
-    "04.623.300/0001-88": "FAEPI",
-}
-
-
-def eh_fundacao_de_apoio(contrato):
-    """Fundação de apoio (Lei 8.958/1994): fundação contratada para gerenciar recursos de projetos.
-    Exclui fundações contratadas para outros serviços, como organização de concurso público."""
-    nome = (contrato["fornecedor"]["nome"] or "").upper()
-    objeto = (contrato["objeto"] or "").upper()
-    return "FUNDACAO" in nome and ("APOIO" in nome or "GERENCIAMENTO DE RECURSOS" in objeto)
-
-
-def coletar_outras_fundacoes(ug, planos):
-    """Contratos da UG com fundações de apoio que não a FUNCERN, no mesmo formato de coletar_funcern."""
-    linhas = []
-    for c in api.ler_url(f"{api.CONTRATOS}/ug/{ug}"):
-        cnpj = c["fornecedor"]["cnpj_cpf_idgener"]
-        if cnpj == api.FUNCERN_CNPJ or not eh_fundacao_de_apoio(c):
-            continue
-        valor = api.valor_br(c["valor_global"])
-        ted = [p for p in planos
-               if abs(p["valor_total"] - valor) < 0.01 or abs(p["valor_repassado_nc"] - valor) < 0.01]
-        if len(ted) > 1:
-            # proporção das palavras do objeto do plano que aparecem no contrato (não favorece objetos longos)
-            nota = {p["codigo"]: len(api.palavras(p["objeto"]) & api.palavras(c["objeto"])) / max(len(api.palavras(p["objeto"])), 1)
-                    for p in ted}
-            melhor = max(nota.values())
-            if list(nota.values()).count(melhor) == 1:
-                ted = [p for p in ted if nota[p["codigo"]] == melhor]
-        pago = 0.0
-        for e in api.ler_url(c["links"]["empenhos"]):
-            pago += api.valor_br(e["pago"]) + api.valor_br(e["rppago"])
-        linhas.append({
-            "fundacao_cnpj": cnpj,
-            "fundacao_nome": c["fornecedor"]["nome"],
-            "fundacao_sigla": SIGLAS.get(cnpj, ""),
-            "numero": c["numero"],
-            "processo": c["processo"],
-            "projeto": re.sub(r"^DE\s+", "", api.projeto(c["objeto"])),
-            "objeto": " ".join((c["objeto"] or "").split()),
-            "modalidade": c["modalidade"],
-            "situacao": c["situacao"],
-            "data_assinatura": c["data_assinatura"],
-            "vigencia_inicio": c["vigencia_inicio"],
-            "vigencia_fim": c["vigencia_fim"],
-            "valor_global": valor,
-            "pago_aprox": round(pago, 2),
-            "plano_ted": " / ".join(p["codigo"] for p in ted),
-        })
-    return sorted(linhas, key=lambda l: (l["fundacao_nome"], l["vigencia_inicio"] or ""))
 RAIZ = Path(__file__).resolve().parent.parent
 DADOS = RAIZ / "data"
 DOWNLOADS = RAIZ / "downloads"
@@ -97,6 +43,7 @@ def main():
     DOWNLOADS.mkdir(exist_ok=True)
     planos_ant = ler(DADOS / "planos.json", [])
     funcern_ant = ler(DADOS / "funcern.json", [])
+    outras_ant = ler(DADOS / "outras-fundacoes.json", [])
     meta_ant = ler(DADOS / "meta.json", {})
 
     with urllib.request.urlopen(f"{api.BASE}/data-atualizacao", timeout=60) as r:
@@ -121,9 +68,8 @@ def main():
         funcern, funcern_ok = funcern_ant, False
         funcern_em = meta_ant.get("funcern_atualizado_em")
 
-    outras_ant = ler(DADOS / "outras-fundacoes.json", [])
     try:
-        outras = coletar_outras_fundacoes(UG, planos)
+        outras = api.coletar_outras_fundacoes(UG, planos)
         outras_ok, outras_em = True, agora
     except Exception as erro:
         print(f"AVISO: contratos com outras fundações não atualizados ({erro}). Mantida a versão anterior.")
@@ -144,8 +90,8 @@ def main():
     })
 
     data = carga[:10]
-    pub.gerar_pdf(planos, data, str(DOWNLOADS / "ted-ifap.pdf"), funcern)
-    pub.gerar_xlsx(planos, data, str(DOWNLOADS / "ted-ifap.xlsx"), funcern)
+    pub.gerar_pdf(planos, data, str(DOWNLOADS / "ted-ifap.pdf"), funcern, outras)
+    pub.gerar_xlsx(planos, data, str(DOWNLOADS / "ted-ifap.xlsx"), funcern, outras)
 
     print(f"{len(planos)} planos | pactuado R$ {sum(p['valor_total'] for p in planos):,.2f}")
     print(f"{len(funcern)} contratos com a FUNCERN | valor global R$ {sum(c['valor_global'] for c in funcern):,.2f}"

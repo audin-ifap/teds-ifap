@@ -27,7 +27,7 @@ from reportlab.lib.enums import TA_JUSTIFY
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 VERDE = colors.HexColor("#1B6B45")
 CINZA = colors.HexColor("#5F6B66")
@@ -48,6 +48,16 @@ OUTRAS_SIGLAS = [
     ("SETEC", "Secretaria de Educação Profissional e Tecnológica"),
     ("EPTNM", "Educação Profissional Técnica de Nível Médio"),
 ]
+# Nomes por extenso das fundações de apoio conhecidas (a API traz o nome em maiúsculas e sem acentos).
+NOMES_FUNDACOES = {
+    "FAEPI": "Fundação de Apoio ao Ensino, Pesquisa, Extensão e Interiorização do IFAM",
+}
+SIGLAS_FUNDACOES_EXTRAS = {
+    "FAEPI": [("IFAM", "Instituto Federal de Educação, Ciência e Tecnologia do Amazonas")],
+}
+FONTE_OUTRAS = ("Fonte: API do Contratos.gov.br (contratos.comprasnet.gov.br/api), contratos da UG 158150 com fundações "
+                "de apoio contratadas para gerenciamento de recursos de projetos, identificadas automaticamente, e "
+                "respectivos empenhos. Fundações contratadas para outros serviços, como concursos públicos, não entram.")
 FONTE_FUNCERN = ("Fonte: API do Contratos.gov.br (contratos.comprasnet.gov.br/api), contratos da UG 158150 "
                  "com a FUNCERN (CNPJ 02.852.277/0001-78) e respectivos empenhos.")
 NOTA_FUNCERN = ("Contratos firmados por dispensa de licitação para gerenciamento de recursos e execução de projetos "
@@ -96,6 +106,18 @@ def trechos(texto, limite=900):
     return saida
 
 
+def fundacoes(outras):
+    """Agrupa os contratos de outras fundações por CNPJ, mantendo a ordem: [(sigla, nome, cnpj, contratos)]."""
+    grupos = {}
+    for c in outras:
+        grupos.setdefault(c["fundacao_cnpj"], []).append(c)
+    saida = []
+    for cnpj, lista in grupos.items():
+        sigla = lista[0].get("fundacao_sigla") or ""
+        saida.append((sigla, NOMES_FUNDACOES.get(sigla) or lista[0]["fundacao_nome"], cnpj, lista))
+    return saida
+
+
 def agrupar(linhas, chave):
     soma = defaultdict(float)
     for l in linhas:
@@ -123,7 +145,7 @@ def grafico(dados, horizontal, largura, altura):
     return d
 
 
-def gerar_pdf(linhas, data, saida, funcern=()):
+def gerar_pdf(linhas, data, saida, funcern=(), outras=()):
     est = getSampleStyleSheet()
     titulo = ParagraphStyle("t", parent=est["Title"], alignment=0, fontSize=18, textColor=VERDE, spaceAfter=4)
     sub = ParagraphStyle("s", parent=est["Normal"], fontSize=9, textColor=CINZA, leading=12, alignment=TA_JUSTIFY)
@@ -200,6 +222,24 @@ def gerar_pdf(linhas, data, saida, funcern=()):
       + [("TOPPADDING", (0, r + 1), (-1, r + 1), 5) for r in [0] + fim_registro[:-1]]))
     corpo.append(tab)
 
+    def tabela_contratos(contratos):
+        cab = ["Contrato", "Projeto", "Plano TED", "Valor global", "Pago (aprox.)", "Vigência", "Processo"]
+        dados = [cab] + [[
+            f["numero"], Paragraph(txt(f["projeto"]), cel_j),
+            Paragraph(f["plano_ted"].replace(" / ", "<br/>") or "—", cel), brl(f["valor_global"]), brl(f["pago_aprox"]),
+            Paragraph(f"{br_data(f['vigencia_inicio'])} a {br_data(f['vigencia_fim'])}", cel), Paragraph(f["processo"] or "", cel),
+        ] for f in contratos]
+        w = [2.0, 9.3, 3.9, 2.6, 2.6, 2.4, 3.5]
+        w = [x * larg / sum(w) for x in w]
+        tf = Table(dados, colWidths=w, repeatRows=1)
+        tf.setStyle(TableStyle([
+            ("FONTSIZE", (0, 0), (-1, -1), 7), ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white), ("BACKGROUND", (0, 0), (-1, 0), VERDE),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"), ("ALIGN", (3, 1), (4, -1), "RIGHT"),
+            ("LINEBELOW", (0, 1), (-1, -1), 0.4, LINHA),
+        ]))
+        return tf
+
     if funcern:
         vg = sum(f["valor_global"] for f in funcern)
         pg = sum(f["pago_aprox"] for f in funcern)
@@ -210,22 +250,23 @@ def gerar_pdf(linhas, data, saida, funcern=()):
             f"{sum(1 for f in funcern if f['plano_ted'])} deles correspondem a planos de ação TED listados acima. "
             + NOTA_FUNCERN, sub))
         corpo.append(Spacer(1, 4))
-        cab = ["Contrato", "Projeto", "Plano TED", "Valor global", "Pago (aprox.)", "Vigência", "Processo"]
-        dados = [cab] + [[
-            f["numero"], Paragraph(txt(f["projeto"]), cel_j),
-            Paragraph(f["plano_ted"].replace(" / ", "<br/>") or "—", cel), brl(f["valor_global"]), brl(f["pago_aprox"]),
-            Paragraph(f"{br_data(f['vigencia_inicio'])} a {br_data(f['vigencia_fim'])}", cel), Paragraph(f["processo"] or "", cel),
-        ] for f in funcern]
-        w = [2.0, 9.3, 3.9, 2.6, 2.6, 2.4, 3.5]
-        w = [x * larg / sum(w) for x in w]
-        tf = Table(dados, colWidths=w, repeatRows=1)
-        tf.setStyle(TableStyle([
-            ("FONTSIZE", (0, 0), (-1, -1), 7), ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white), ("BACKGROUND", (0, 0), (-1, 0), VERDE),
-            ("VALIGN", (0, 0), (-1, -1), "TOP"), ("ALIGN", (3, 1), (4, -1), "RIGHT"),
-            ("LINEBELOW", (0, 1), (-1, -1), 0.4, LINHA),
-        ]))
-        corpo += [tf, Spacer(1, 3), Paragraph(FONTE_FUNCERN, sub)]
+        corpo += [tabela_contratos(funcern), Spacer(1, 3), Paragraph(FONTE_FUNCERN, sub)]
+
+    if outras:
+        titulo_outras = Paragraph("Contratos com outras fundações de apoio", h2)
+        for i, (sigla, nome, cnpj, lista) in enumerate(fundacoes(outras)):
+            vg = sum(f["valor_global"] for f in lista)
+            pg = sum(f["pago_aprox"] for f in lista)
+            rotulo = f"{sigla} ({nome})" if sigla else nome
+            n = len(lista)
+            resumo_f = Paragraph(
+                f"<b>{escape(rotulo)}</b>, CNPJ {cnpj}: {n} {'contrato' if n == 1 else 'contratos'}, no valor global de "
+                f"{brl(vg)}, com pagamentos registrados de aproximadamente {brl(pg)}. "
+                f"{sum(1 for f in lista if f['plano_ted'])} com plano de ação TED correspondente.", sub)
+            bloco = ([titulo_outras] if i == 0 else []) + [resumo_f, Spacer(1, 3), tabela_contratos(lista)]
+            # mantém título, resumo e tabela na mesma página quando a tabela é curta
+            corpo += ([KeepTogether(bloco)] if n <= 15 else bloco) + [Spacer(1, 6)]
+        corpo.append(Paragraph(FONTE_OUTRAS, sub))
 
     corpo.append(Paragraph("Siglas utilizadas", h2))
     orgaos = {}
@@ -238,7 +279,11 @@ def gerar_pdf(linhas, data, saida, funcern=()):
     for s, o in sorted(orgaos.items(), key=lambda kv: -kv[1]["valor"]):
         vinc = "" if o["sup"] == s else f"{o['sup_nome']} ({o['sup']})"
         sig.append([s, Paragraph(o["nome"], cel), Paragraph(vinc, cel), str(o["n"]), brl(o["valor"])])
-    for s, nome in OUTRAS_SIGLAS:
+    extras = []
+    for sigla, nome, _, _ in fundacoes(outras):
+        if sigla:
+            extras += [(sigla, nome)] + SIGLAS_FUNDACOES_EXTRAS.get(sigla, [])
+    for s, nome in OUTRAS_SIGLAS + extras:
         sig.append([s, Paragraph(nome, cel), "", "", ""])
     ws_ = [2.2, 9, 8, 1.8, 3.2]
     ts = Table(sig, colWidths=[x * cm for x in ws_], hAlign="LEFT")
@@ -263,7 +308,7 @@ def gerar_pdf(linhas, data, saida, funcern=()):
     doc.build(corpo, onFirstPage=rodape, onLaterPages=rodape)
 
 
-def gerar_xlsx(linhas, data, saida, funcern=()):
+def gerar_xlsx(linhas, data, saida, funcern=(), outras=()):
     wb = Workbook()
     ws = wb.active
     ws.title = "Planos de ação"
@@ -331,9 +376,40 @@ def gerar_xlsx(linhas, data, saida, funcern=()):
         wf.freeze_panes = "A2"
         wf.auto_filter.ref = wf.dimensions
 
+    if outras:
+        wo = wb.create_sheet("Outras fundações")
+        cols = [("fundacao_sigla", "Sigla", 10), ("fundacao_nome", "Fundação", 40), ("fundacao_cnpj", "CNPJ", 20),
+                ("numero", "Contrato", 11), ("processo", "Processo", 22), ("projeto", "Projeto", 60),
+                ("plano_ted", "Plano TED relacionado", 26), ("valor_global", "Valor global (R$)", 16),
+                ("pago_aprox", "Pago, aprox. (R$)", 16), ("vigencia_inicio", "Início da vigência", 12),
+                ("vigencia_fim", "Fim da vigência", 12), ("modalidade", "Modalidade", 11), ("situacao", "Situação", 9),
+                ("objeto", "Objeto completo", 80)]
+        wo.append([c[1] for c in cols])
+        for f in outras:
+            wo.append([date.fromisoformat(f[k]) if k.startswith("vigencia") and f[k] else f[k] for k, _, _ in cols])
+        for i, (k, _, lg) in enumerate(cols, 1):
+            letra = get_column_letter(i)
+            wo.column_dimensions[letra].width = lg
+            for c in wo[letra][1:]:
+                if k in ("valor_global", "pago_aprox"):
+                    c.number_format = '#,##0.00'
+                elif k.startswith("vigencia"):
+                    c.number_format = "DD/MM/YYYY"
+                elif k in ("projeto", "objeto", "fundacao_nome"):
+                    c.alignment = Alignment(wrap_text=True, vertical="top")
+        for c in wo[1]:
+            c.font = Font(bold=True, color="FFFFFF")
+            c.fill = PatternFill("solid", fgColor="1B6B45")
+            c.alignment = Alignment(wrap_text=True, vertical="center")
+        wo.freeze_panes = "A2"
+        wo.auto_filter.ref = wo.dimensions
+
     info = wb.create_sheet("Fonte e notas")
-    for texto in ["Termos de Execução Descentralizada (TED) do IFAP", f"Posição em {br_data(data)}", NOTA_AUDIN,
-                  FONTE.format(data=br_data(data)), RESSALVA] + ([FONTE_FUNCERN, NOTA_FUNCERN] if funcern else []):
+    textos = (["Termos de Execução Descentralizada (TED) do IFAP", f"Posição em {br_data(data)}", NOTA_AUDIN,
+               FONTE.format(data=br_data(data)), RESSALVA]
+              + ([FONTE_FUNCERN, NOTA_FUNCERN] if funcern else [])
+              + ([FONTE_OUTRAS] if outras else []))
+    for texto in textos:
         info.append([texto])
     info["A1"].font = Font(bold=True, size=13)
     info["A3"].font = Font(bold=True)
@@ -347,14 +423,17 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--entrada", default="ted-ifap-planos.json")
     ap.add_argument("--funcern", default="ted-ifap-funcern.json", help="contratos com a FUNCERN (opcional)")
+    ap.add_argument("--outras", default="ted-ifap-outras-fundacoes.json",
+                    help="contratos com outras fundações de apoio (opcional)")
     ap.add_argument("--data", default=date.today().isoformat(), help="data da carga da API (AAAA-MM-DD)")
     args = ap.parse_args()
 
     linhas = json.loads(Path(args.entrada).read_text(encoding="utf-8"))
     funcern = json.loads(Path(args.funcern).read_text(encoding="utf-8")) if Path(args.funcern).exists() else []
+    outras = json.loads(Path(args.outras).read_text(encoding="utf-8")) if Path(args.outras).exists() else []
     base = f"ted-ifap-{args.data}"
-    gerar_pdf(linhas, args.data, f"{base}.pdf", funcern)
-    gerar_xlsx(linhas, args.data, f"{base}.xlsx", funcern)
+    gerar_pdf(linhas, args.data, f"{base}.pdf", funcern, outras)
+    gerar_xlsx(linhas, args.data, f"{base}.xlsx", funcern, outras)
     print(f"Gerados {base}.pdf e {base}.xlsx")
 
 

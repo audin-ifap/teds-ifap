@@ -5,8 +5,8 @@ Uso:
     python atualizar_ted_ifap.py                 # IFAP, grava ted-ifap-planos.json
     python atualizar_ted_ifap.py --ug 158150 --saida outro.json
 
-Depois, no painel, abra Sources > "Planos de ação TED do IFAP" e substitua o
-arquivo anexado pelo JSON gerado (ou peça ao Claude para fazer isso).
+Gera também ted-ifap-funcern.json (contratos com a FUNCERN) e
+ted-ifap-outras-fundacoes.json (contratos com outras fundações de apoio).
 Só usa a biblioteca padrão do Python (3.8+).
 """
 import argparse
@@ -157,11 +157,68 @@ def coletar_funcern(ug, planos):
     return sorted(linhas, key=lambda l: l["vigencia_inicio"] or "")
 
 
+# Siglas conhecidas das fundações de apoio (as demais aparecem pelo nome completo).
+SIGLAS_FUNDACOES = {
+    FUNCERN_CNPJ: "FUNCERN",
+    "04.623.300/0001-88": "FAEPI",
+}
+
+
+def eh_fundacao_de_apoio(contrato):
+    """Fundação de apoio (Lei 8.958/1994): fundação contratada para gerenciar recursos de projetos.
+    Exclui fundações contratadas para outros serviços, como organização de concurso público."""
+    nome = (contrato["fornecedor"]["nome"] or "").upper()
+    objeto = (contrato["objeto"] or "").upper()
+    return "FUNDACAO" in nome and ("APOIO" in nome or "GERENCIAMENTO DE RECURSOS" in objeto)
+
+
+def coletar_outras_fundacoes(ug, planos):
+    """Contratos da UG com fundações de apoio além da FUNCERN, encontradas automaticamente."""
+    linhas = []
+    for c in ler_url(f"{CONTRATOS}/ug/{ug}"):
+        cnpj = c["fornecedor"]["cnpj_cpf_idgener"]
+        if cnpj == FUNCERN_CNPJ or not eh_fundacao_de_apoio(c):
+            continue
+        valor = valor_br(c["valor_global"])
+        ted = [p for p in planos
+               if abs(p["valor_total"] - valor) < 0.01 or abs(p["valor_repassado_nc"] - valor) < 0.01]
+        if len(ted) > 1:
+            # proporção das palavras do objeto do plano que aparecem no contrato (não favorece objetos longos)
+            nota = {p["codigo"]: len(palavras(p["objeto"]) & palavras(c["objeto"])) / max(len(palavras(p["objeto"])), 1)
+                    for p in ted}
+            melhor = max(nota.values())
+            if list(nota.values()).count(melhor) == 1:
+                ted = [p for p in ted if nota[p["codigo"]] == melhor]
+        pago = 0.0
+        for e in ler_url(c["links"]["empenhos"]):
+            pago += valor_br(e["pago"]) + valor_br(e["rppago"])
+        linhas.append({
+            "fundacao_cnpj": cnpj,
+            "fundacao_nome": c["fornecedor"]["nome"],
+            "fundacao_sigla": SIGLAS_FUNDACOES.get(cnpj, ""),
+            "numero": c["numero"],
+            "processo": c["processo"],
+            "projeto": re.sub(r"^DE\s+", "", projeto(c["objeto"])),
+            "objeto": " ".join((c["objeto"] or "").split()),
+            "modalidade": c["modalidade"],
+            "situacao": c["situacao"],
+            "data_assinatura": c["data_assinatura"],
+            "vigencia_inicio": c["vigencia_inicio"],
+            "vigencia_fim": c["vigencia_fim"],
+            "valor_global": valor,
+            "pago_aprox": round(pago, 2),
+            "plano_ted": " / ".join(p["codigo"] for p in ted),
+        })
+    return sorted(linhas, key=lambda l: (l["fundacao_nome"], l["vigencia_inicio"] or ""))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ug", default="158150", help="código da unidade gestora descentralizada (IFAP = 158150)")
     ap.add_argument("--saida", default="ted-ifap-planos.json", help="arquivo JSON de saída")
     ap.add_argument("--saida-funcern", default="ted-ifap-funcern.json", help="arquivo JSON dos contratos com a FUNCERN")
+    ap.add_argument("--saida-outras", default="ted-ifap-outras-fundacoes.json",
+                    help="arquivo JSON dos contratos com outras fundações de apoio")
     args = ap.parse_args()
 
     with urllib.request.urlopen(f"{BASE}/data-atualizacao", timeout=60) as r:
@@ -181,6 +238,14 @@ def main():
     print(f"{len(funcern)} contratos com a FUNCERN | valor global R$ {sum(l['valor_global'] for l in funcern):,.2f}"
           f" | pago (aprox.) R$ {sum(l['pago_aprox'] for l in funcern):,.2f}")
     print(f"Gravado em {Path(args.saida_funcern).resolve()}")
+
+    outras = coletar_outras_fundacoes(args.ug, linhas)
+    Path(args.saida_outras).write_text(json.dumps(outras, ensure_ascii=False, indent=0), encoding="utf-8")
+    for nome in sorted({c["fundacao_nome"] for c in outras}):
+        lista = [c for c in outras if c["fundacao_nome"] == nome]
+        print(f"{len(lista)} contratos com {nome} | valor global R$ {sum(c['valor_global'] for c in lista):,.2f}"
+              f" | pago (aprox.) R$ {sum(c['pago_aprox'] for c in lista):,.2f}")
+    print(f"Gravado em {Path(args.saida_outras).resolve()}")
 
 
 if __name__ == "__main__":
